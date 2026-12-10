@@ -1,6 +1,6 @@
 
 import './App.css';
-import {useState, useEffect, useCallback} from 'react';
+import {useState, useEffect, useCallback, useRef} from 'react';
 import {BOARD_LENGTH, DIRECTIONS, NORTH } from './constants/directions';
 import { ChatBox, StartingText, ErrorText, PlaceText, ReportText } from './constants/chatBox';
 import ReusableButton from './constants/reusableButton';
@@ -16,6 +16,25 @@ function App() {
   const [leftButtonHover, setLeftButtonHover] = useState(false);
   const [rightButtonHover, setRightButtonHover] = useState(false);
   const [chatBoxText, setChatBoxText] = useState(StartingText);
+  const desktopNotice = useRef(null);
+  const noticeDismissed = useRef(false);
+
+  useEffect(() => {
+    const notice = desktopNotice.current;
+    const mobileWidth = window.matchMedia('(max-width: 40rem)');
+
+    const updateNotice = () => {
+      if (mobileWidth.matches && !noticeDismissed.current && !notice.open) {
+        notice.showModal();
+      } else if (!mobileWidth.matches && notice.open) {
+        notice.close();
+      }
+    };
+
+    updateNotice();
+    mobileWidth.addEventListener('change', updateNotice);
+    return () => mobileWidth.removeEventListener('change', updateNotice);
+  }, []);
 
   const handleBoardClick = event => {
     const boardRect = event.target.getBoundingClientRect();
@@ -74,6 +93,12 @@ function App() {
   useEffect(() => {
     // we need some key event listeners for the spacebar and arrow keys
     const handleKeyEvent = (event) => {
+      if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
+        event.preventDefault();
+        return;
+      }
+      if (desktopNotice.current?.open) return;
+
       switch (event.code) {
         case 'Space':
           if (event.type === 'keydown') {
@@ -139,6 +164,19 @@ function App() {
 
   return (
     <div className="App">
+      <dialog
+        className="desktop-notice"
+        ref={desktopNotice}
+        aria-labelledby="desktop-notice-title"
+        aria-describedby="desktop-notice-text"
+        onCancel={() => { noticeDismissed.current = true; }}
+      >
+        <h2 id="desktop-notice-title">Best on desktop</h2>
+        <p id="desktop-notice-text">This web app is primarily designed for desktop.</p>
+        <form method="dialog" onSubmit={() => { noticeDismissed.current = true; }}>
+          <button type="submit">Continue anyway</button>
+        </form>
+      </dialog>
       <h1 className='app-title'>
         Prop Ellr's TableTop Journey
       </h1>
@@ -155,10 +193,9 @@ function App() {
             className='player-img'
             src={playerImg}
             style={{
-              left: `${(characterLoc.x) * 18.5}%`,
-              top: `${(characterLoc.y) * 20}%`,
+              left: `${(characterLoc.x + 0.5) * (100 / BOARD_LENGTH)}%`,
+              top: `${(characterLoc.y + 0.5) * (100 / BOARD_LENGTH)}%`,
             }}
-            // not sure why 18.5 for the width -> hacked number
             alt="Player"
           />)}
         </div>
